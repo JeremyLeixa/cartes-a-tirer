@@ -66,11 +66,21 @@
 
   /* Tirage */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; }
+  .pattern {
+    background-color: var(--back1);
+    background-image:
+      linear-gradient(135deg, rgba(255,255,255,.07) 25%, transparent 25%),
+      linear-gradient(225deg, rgba(255,255,255,.07) 25%, transparent 25%),
+      linear-gradient(45deg, rgba(255,255,255,.07) 25%, transparent 25%),
+      linear-gradient(315deg, rgba(255,255,255,.07) 25%, transparent 25%);
+    background-size: 18px 18px; background-position: 9px 0, 9px 0, 0 0, 0 0;
+  }
+  .pattern::before { content: ""; position: absolute; inset: 7px; border: 1px solid rgba(255,255,255,.55); border-radius: 7px; pointer-events: none; }
+  .seal { width: 46%; max-width: 96px; aspect-ratio: 1; border-radius: 50%; background: var(--back1); border: 1px solid rgba(255,255,255,.7);
+    color: #fff; display: grid; place-items: center; font: 600 1.35rem Georgia, "Times New Roman", serif; position: relative; }
   .back {
-    aspect-ratio: 5 / 7; min-height: 0; padding: 0; border-radius: 12px; border: 3px solid #fff;
-    background: repeating-linear-gradient(45deg, var(--back1) 0 10px, var(--back2) 10px 20px);
-    color: #fff; font-size: 1.5rem; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.25);
-    transition: transform .15s;
+    aspect-ratio: 5 / 7; min-height: 0; padding: 0; border-radius: 12px; border: 0; position: relative;
+    box-shadow: 0 3px 8px rgba(0,0,0,.28); transition: transform .15s;
   }
   .back:active { transform: scale(.96); }
   .back.drawn { background: var(--surface); color: var(--muted); border: 2px dashed var(--line); box-shadow: none; font-size: .85rem; font-weight: 600; }
@@ -84,18 +94,21 @@
   .face { backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18px; }
   .face.front { background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 14px;
     max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
-  .face.rear { position: absolute; inset: 0; transform: rotateY(180deg); border: 5px solid #fff;
-    background: repeating-linear-gradient(45deg, var(--back1) 0 14px, var(--back2) 14px 28px); }
-  .cardtext { font-size: 1.25rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .face.rear { position: absolute; inset: 0; transform: rotateY(180deg); display: grid; place-items: center; }
+  .face.rear::before { inset: 12px; border-radius: 10px; }
+  .cardhead { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+    padding-bottom: 9px; border-bottom: 1px solid var(--accent); overflow-wrap: anywhere; }
+  .cardfoot { font-size: .7rem; color: #9a9faf; display: flex; justify-content: space-between; gap: 8px; }
+  .cardtext { font: 1.3rem/1.4 Georgia, "Times New Roman", serif; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
   .qr { align-self: center; width: min(100%, 260px); background: #fff; padding: 6px; border-radius: 8px; }
   .qr svg { display: block; width: 100%; height: auto; }
   .hint { text-align: center; }
 
   /* Vue étudiant */
   .student { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding-bottom: 16px; }
-  .student .paper { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px;
-    box-shadow: 0 4px 16px rgba(0,0,0,.08); }
-  .student .from { text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; color: var(--muted); margin-bottom: 10px; }
+  .student .paper { background: var(--surface); border-radius: 18px; padding: 24px 22px 20px; min-height: min(118vw, 520px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.16); display: flex; flex-direction: column; gap: 16px; }
+  .student .paper .cardtext { margin: auto 0; }
 
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: #fff;
     padding: 10px 16px; border-radius: 999px; font-size: .9rem; z-index: 20; }

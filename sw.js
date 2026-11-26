@@ -1,5 +1,5 @@
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne.
-const CACHE = 'cartes-a-tirer-v1';
+const CACHE = 'cartes-a-tirer-v2';
 const FILES = ['./', 'index.html', 'app.js', 'qrcode.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

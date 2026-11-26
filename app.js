@@ -309,14 +309,13 @@
       grid.replaceChildren.apply(grid, deck.order.map(function (cardIndex, pos) {
         var drawn = deck.drawn.indexOf(cardIndex) >= 0;
         return h('button', {
-          class: 'back' + (drawn ? ' drawn' : ''),
+          class: 'back' + (drawn ? ' drawn' : ' pattern'),
           'aria-label': 'Carte ' + (pos + 1) + (drawn ? ', déjà tirée' : ', face cachée'),
-          text: drawn ? 'Tirée' : String(pos + 1),
           onclick: function () {
             if (!drawn) { deck.drawn.push(cardIndex); putDeck(deck); }
             reveal(deck, cardIndex, !drawn, paint);
           }
-        });
+        }, drawn ? 'Tirée' : h('span', { class: 'seal', text: String(pos + 1) }));
       }));
     }
 
@@ -346,12 +345,13 @@
     var closeBtn = h('button', { class: 'primary', text: 'Fermer' });
     var flip = h('div', { class: 'flip' + (animate ? '' : ' shown') }, [
       h('div', { class: 'face front' }, [
+        h('div', { class: 'cardhead', text: deck.name }),
         h('p', { class: 'cardtext', text: text }),
         qrBox,
         h('p', { class: 'muted hint', text: 'Scanne le QR pour garder ta carte.' }),
         closeBtn
       ]),
-      h('div', { class: 'face rear', 'aria-hidden': 'true' })
+      h('div', { class: 'face rear pattern', 'aria-hidden': 'true' }, h('span', { class: 'seal', text: '?' }))
     ]);
     var overlay = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Carte tirée' }, flip);
 
@@ -386,16 +386,121 @@
     document.title = 'Ma carte — ' + deckName;
     render(h('div', { class: 'student' }, [
       h('div', { class: 'paper' }, [
-        h('div', { class: 'from', text: deckName }),
-        h('p', { class: 'cardtext', text: text })
+        h('div', { class: 'cardhead', text: deckName }),
+        h('p', { class: 'cardtext', text: text }),
+        h('div', { class: 'cardfoot' }, [h('span', { text: 'Carte tirée' }), h('span', { text: today() })])
       ]),
-      h('a', { class: 'btn primary', href: mailto, text: 'Me l’envoyer par mail' }),
+      h('button', { class: 'primary', text: 'Enregistrer l’image', onclick: function () { saveImage(deckName, text); } }),
+      h('a', { class: 'btn', href: mailto, text: 'Me l’envoyer par mail (texte)' }),
       h('button', { text: 'Copier le texte', onclick: function () {
         navigator.clipboard.writeText(text).then(
           function () { toast('Texte copié'); },
           function () { toast('Copie impossible sur cet appareil'); });
       } })
     ]));
+  }
+
+  // ---------- carte en image ----------
+
+  function today() {
+    return new Date().toLocaleDateString('fr-FR');
+  }
+
+  // Découpe le texte en lignes tenant dans maxWidth (retours à la ligne conservés).
+  function wrap(ctx, text, maxWidth) {
+    var lines = [];
+    text.split('\n').forEach(function (para) {
+      var line = '';
+      para.split(/\s+/).forEach(function (word) {
+        // Un mot plus large que la carte est coupé caractère par caractère.
+        while (ctx.measureText(word).width > maxWidth) {
+          var cut = word.length - 1;
+          while (cut > 1 && ctx.measureText(word.slice(0, cut)).width > maxWidth) cut--;
+          if (line) { lines.push(line); line = ''; }
+          lines.push(word.slice(0, cut));
+          word = word.slice(cut);
+        }
+        var test = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = word; }
+        else line = test;
+      });
+      lines.push(line);
+    });
+    return lines;
+  }
+
+  function drawCard(deckName, text) {
+    var W = 1000, H = 1400, PAD = 90;
+    var SERIF = 'Georgia, "Times New Roman", serif';
+    var SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(0, 0, W, H);
+
+    // En-tête : nom du jeu en capitales espacées, puis filet.
+    ctx.fillStyle = '#6b7183';
+    ctx.font = '30px ' + SANS;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    var y = PAD + 30;
+    wrap(ctx, deckName.toUpperCase(), W - PAD * 2).slice(0, 2).forEach(function (l) {
+      ctx.fillText(l, PAD, y); y += 42;
+    });
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    var ruleY = y - 14;
+    ctx.fillStyle = '#1f2a44';
+    ctx.fillRect(PAD, ruleY, W - PAD * 2, 3);
+
+    // Pied.
+    var footY = H - PAD;
+    ctx.fillStyle = '#9a9faf';
+    ctx.font = '28px ' + SANS;
+    ctx.fillText('Carte tirée', PAD, footY);
+    ctx.textAlign = 'right';
+    ctx.fillText(today(), W - PAD, footY);
+    ctx.textAlign = 'left';
+
+    // Texte : la plus grande taille qui tient entre le filet et le pied.
+    var top = ruleY + 60, bottom = footY - 80, size = 78, lines;
+    for (;;) {
+      ctx.font = size + 'px ' + SERIF;
+      lines = wrap(ctx, text, W - PAD * 2);
+      if (lines.length * size * 1.38 <= bottom - top || size <= 26) break;
+      size -= 2;
+    }
+    var lh = size * 1.38;
+    var startY = top + (bottom - top - lines.length * lh) / 2 + size;
+    ctx.fillStyle = '#1c2233';
+    lines.forEach(function (l, i) { ctx.fillText(l, PAD, startY + i * lh); });
+
+    return canvas;
+  }
+
+  function saveImage(deckName, text) {
+    drawCard(deckName, text).toBlob(function (blob) {
+      if (!blob) { toast('Image impossible sur cet appareil'); return; }
+      var file = new File([blob], 'ma-carte.png', { type: 'image/png' });
+      // Sur téléphone : feuille de partage (Photos, Mail avec pièce jointe…). Sinon : téléchargement.
+      var touch = matchMedia('(pointer: coarse)').matches;
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Ma carte — ' + deckName }).catch(function (e) {
+          if (e && e.name !== 'AbortError') download(blob);
+        });
+      } else {
+        download(blob);
+      }
+    }, 'image/png');
+  }
+
+  function download(blob) {
+    var a = h('a', { href: URL.createObjectURL(blob), download: 'ma-carte.png' });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('Image enregistrée');
   }
 
   // ---------- routage ----------
