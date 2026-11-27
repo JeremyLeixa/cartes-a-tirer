@@ -296,7 +296,10 @@
   function viewDraw(id) {
     var deck = getDeck(id);
     if (!deck) { location.hash = '#/'; return; }
-    if (!deck.order || deck.order.length !== deck.cards.length) { resetDraw(deck); putDeck(deck); }
+    // Aucun tirage en cours : on repart d'un vrai mélange, avec l'animation complète.
+    var fresh = !deck.order || deck.order.length !== deck.cards.length || !(deck.drawn || []).length;
+    if (fresh) { resetDraw(deck); putDeck(deck); }
+    document.body.classList.add('table');
 
     var grid = h('div', { class: 'grid' });
     var status = h('p', { class: 'muted' });
@@ -311,9 +314,15 @@
         return h('button', {
           class: 'back' + (drawn ? ' drawn' : ' pattern'),
           'aria-label': 'Carte ' + (pos + 1) + (drawn ? ', déjà tirée' : ', face cachée'),
-          onclick: function () {
-            if (!drawn) { deck.drawn.push(cardIndex); putDeck(deck); }
-            reveal(deck, cardIndex, !drawn, paint);
+          onclick: function (e) {
+            var btn = e.currentTarget;
+            var rect = btn.getBoundingClientRect();
+            if (!drawn) {
+              deck.drawn.push(cardIndex); putDeck(deck);
+              btn.style.visibility = 'hidden'; // la carte « quitte » la table pendant qu'elle se retourne
+              if (navigator.vibrate) navigator.vibrate(12);
+            }
+            reveal(deck, cardIndex, !drawn, function () { paint(); }, rect);
           }
         }, drawn ? 'Tirée' : h('span', { class: 'seal', text: String(pos + 1) }));
       }));
@@ -330,20 +339,67 @@
       h('div', { class: 'sticky' }, h('div', { class: 'row' }, [
         h('button', { text: 'Remélanger', onclick: function () {
           if (deck.drawn.length && !confirm('Remettre toutes les cartes face cachée dans un nouvel ordre ?')) return;
-          resetDraw(deck); putDeck(deck); paint();
+          resetDraw(deck); putDeck(deck); paint(); dealIn(grid, true);
         } })
       ]))
     ]);
+    dealIn(grid, fresh);
   }
 
-  function reveal(deck, cardIndex, animate, onClose) {
+  function calm() {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate;
+  }
+
+  // Les cartes partent d'un paquet au centre, sont battues (si shuffle), puis distribuées une à une.
+  function dealIn(grid, shuffleFirst) {
+    var cards = [].slice.call(grid.children);
+    if (calm() || !cards.length) return;
+    var g = grid.getBoundingClientRect();
+    var cx = g.left + g.width / 2;
+    var cy = g.top + Math.min(g.height, window.innerHeight - g.top - 90) / 2;
+    var riffle = shuffleFirst ? 760 : 0;
+    var hold = shuffleFirst ? 120 : 60;
+    var step = Math.min(55, 900 / cards.length);
+    var deal = 380;
+    var last = null;
+
+    grid.classList.add('busy');
+    cards.forEach(function (el, i) {
+      var r = el.getBoundingClientRect();
+      var dx = cx - (r.left + r.width / 2);
+      var dy = cy - (r.top + r.height / 2);
+      var side = i % 2 ? 1 : -1;
+      var spread = Math.min(r.width * 0.62, 70);
+      var tilt = function () { return (Math.random() * 8 - 4).toFixed(1); };
+      var at = function (x, rot) { return 'translate(' + (dx + x) + 'px,' + dy + 'px) rotate(' + rot + 'deg)'; };
+      var start = riffle + hold + i * step;
+      var total = start + deal;
+      var frames = [{ transform: at(0, tilt()), offset: 0 }];
+      if (shuffleFirst) {
+        // Deux coupes : le paquet s'ouvre en deux moitiés qui se croisent, deux fois.
+        frames.push({ transform: at(side * spread, side * 7), offset: 190 / total });
+        frames.push({ transform: at(0, tilt()), offset: 380 / total });
+        frames.push({ transform: at(-side * spread, -side * 7), offset: 570 / total });
+        frames.push({ transform: at(0, 0), offset: riffle / total });
+      }
+      frames.push({ transform: at(0, 0), offset: start / total, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      frames.push({ transform: 'none', offset: 1 });
+      el.style.zIndex = String(cards.length - i);
+      last = el.animate(frames, { duration: total, easing: 'ease-in-out' });
+      last.onfinish = function () { el.style.zIndex = ''; };
+    });
+    var done = function () { grid.classList.remove('busy'); };
+    last.finished.then(done, done);
+  }
+
+  function reveal(deck, cardIndex, animate, onClose, origin) {
     var text = deck.cards[cardIndex];
     var qrBox = h('div', { class: 'qr' });
     try { qrBox.appendChild(qrSvg(cardUrl(deck.name, text))); }
     catch (e) { qrBox.textContent = 'QR indisponible : texte trop long.'; }
 
     var closeBtn = h('button', { class: 'primary', text: 'Fermer' });
-    var flip = h('div', { class: 'flip' + (animate ? '' : ' shown') }, [
+    var flip = h('div', { class: 'flip' }, [
       h('div', { class: 'face front' }, [
         h('div', { class: 'cardhead', text: deck.name }),
         h('p', { class: 'cardtext', text: text }),
@@ -366,7 +422,23 @@
     document.addEventListener('keydown', onKey);
 
     document.body.appendChild(overlay);
-    if (animate) requestAnimationFrame(function () { requestAnimationFrame(function () { flip.classList.add('shown'); }); });
+    if (!calm()) {
+      overlay.animate([{ backgroundColor: 'rgba(20,24,36,0)' }, { backgroundColor: 'rgba(20,24,36,.82)' }], { duration: 300, easing: 'ease-out' });
+      if (animate && origin) {
+        // La carte part de sa place sur la table, se soulève et se retourne en venant au centre.
+        var f = flip.getBoundingClientRect();
+        var dx = origin.left + origin.width / 2 - (f.left + f.width / 2);
+        var dy = origin.top + origin.height / 2 - (f.top + f.height / 2);
+        var sx = origin.width / f.width, sy = origin.height / f.height;
+        flip.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ') rotateY(180deg)', offset: 0 },
+          { transform: 'translate(' + dx * 0.45 + 'px,' + (dy * 0.45 - 30) + 'px) scale(' + (sx + 1) / 2 * 1.08 + ',' + (sy + 1) / 2 * 1.08 + ') rotateY(100deg)', offset: 0.5 },
+          { transform: 'translate(0,0) scale(1,1) rotateY(0deg)', offset: 1 }
+        ], { duration: 800, easing: 'cubic-bezier(.5,.05,.3,1)' });
+      } else {
+        flip.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+      }
+    }
     closeBtn.focus();
   }
 
@@ -508,6 +580,7 @@
   function route() {
     var overlay = document.querySelector('.overlay');
     if (overlay) overlay.remove();
+    document.body.classList.remove('table');
     var hash = location.hash;
     var m;
     if ((m = /^#c=(.+)$/.exec(hash))) return viewStudent(m[1]);

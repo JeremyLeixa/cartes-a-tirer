@@ -35,7 +35,7 @@
   }
   button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
   button.danger { color: var(--danger); }
-  button.ghost { border-color: transparent; background: transparent; }
+  button.ghost, .btn.ghost { border-color: transparent; background: transparent; font-size: 1.3rem; }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #7a93d6; outline-offset: 2px; }
   input[type=text], input[type=number], textarea {
@@ -85,12 +85,23 @@
   .back:active { transform: scale(.96); }
   .back.drawn { background: var(--surface); color: var(--muted); border: 2px dashed var(--line); box-shadow: none; font-size: .85rem; font-weight: 600; }
 
+  /* Table de jeu : ambiance de la vue tirage */
+  body.table { background: radial-gradient(ellipse at 50% 28%, #1c5a4f 0%, #0d3029 62%, #071d19 100%) fixed #0d3029; color: #f1efe6; min-height: 100vh; min-height: 100dvh; }
+  body.table main .muted { color: #b6c9c2; }
+  .overlay { color: var(--ink); }
+  body.table .btn.ghost { color: #f1efe6; }
+  body.table .back { box-shadow: 0 0 0 2px #f4f1ea, 0 8px 16px rgba(0,0,0,.45); will-change: transform; }
+  body.table .back.drawn { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.28); color: rgba(255,255,255,.55); box-shadow: none; }
+  body.table .sticky { background: rgba(7,29,25,.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-color: rgba(255,255,255,.14); }
+  body.table .sticky button { background: transparent; color: #f1efe6; border-color: rgba(255,255,255,.35); }
+  body.table .grid { padding: 6px 2px; }
+  body.table .grid.busy { pointer-events: none; }
+
   /* Carte retournée */
   .overlay { position: fixed; inset: 0; background: rgba(20,24,36,.82); display: flex; align-items: center; justify-content: center;
     padding: 16px; perspective: 1200px; z-index: 10; }
-  .flip { width: min(100%, 420px); max-height: 100%; position: relative; transform-style: preserve-3d;
-    transition: transform .6s cubic-bezier(.3,.7,.3,1); transform: rotateY(180deg); }
-  .flip.shown { transform: rotateY(0); }
+  .flip { width: min(100%, 420px); max-height: 100%; position: relative; transform-style: preserve-3d; }
+  .face.front { box-shadow: 0 18px 50px rgba(0,0,0,.5); }
   .face { backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18px; }
   .face.front { background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 14px;
     max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
@@ -112,7 +123,7 @@
 
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: #fff;
     padding: 10px 16px; border-radius: 999px; font-size: .9rem; z-index: 20; }
-  @media (prefers-reduced-motion: reduce) { .flip, .back { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .back { transition: none; } }
 </style>
 </head>
 <body>
