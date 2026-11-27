@@ -1,5 +1,5 @@
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne.
-const CACHE = 'cartes-a-tirer-v3';
+const CACHE = 'cartes-a-tirer-v4';
 const FILES = ['./', 'index.html', 'app.js', 'qrcode.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -17,7 +17,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // 'no-cache' : on revalide toujours auprès du serveur, sinon le cache HTTP du navigateur
+    // (10 min chez GitHub Pages) peut resservir l'ancienne version après un déploiement.
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
